@@ -24,7 +24,7 @@ struct __attribute__((packed)) ControlHeader {
     char method_name[64];
 };
 
-static_assert(sizeof(ControlHeader) == 100, "ControlHeader size mismatch");
+static_assert(sizeof(ControlHeader) == 188, "ControlHeader size mismatch");
 
 enum class PacketType : uint8_t {
     REQUEST     = 0,
@@ -41,7 +41,7 @@ public:
 
     bool serialize(uint8_t* buf, size_t buf_size, size_t& written) const;
     bool deserialize(const uint8_t* buf, size_t len);
-    PachetType type() const { return static_cast<PacketType>(hdr_.type);}
+    PacketType type() const { return static_cast<PacketType>(hdr_.type);}
     void set_type(PacketType t) { hdr_.type = static_cast<uint8_t>(t); }
     uint32_t seq_num() const { return be32toh(hdr_.seq_num); }
     void set_seq_num(uint32_t s) {hdr_.seq_num = htobe32(s); }

@@ -48,13 +48,13 @@ struct alignas(8) SlotHeader {
     uint32_t crc32;
 };
 
-static_assert(sizeof(SlotHeader) == 24, "SlotHeader size");
+static_assert(sizeof(SlotHeader) == 32, "SlotHeader size");
 
 class SharedRingBuffer {
 public:
     bool attach(void* base, size_t size, bool writable);
     static bool init(void* base, size_t size, uint32_t slot_capacity);
-    bool write(const uint8* data, uint32_t size);
+    bool write(const uint8_t* data, uint32_t size);
     bool read(uint8_t* out_buf, uint32_t& out_size);
     bool has_new_data() const;
     uint64_t write_sequence() const;

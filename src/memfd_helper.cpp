@@ -27,12 +27,12 @@ int MemfdHelper::create(const std::string& name, size_t size) {
         return -1;
     }
 
-    reutrn fd;
+    return fd;
 }
 
 void * MemfdHelper::map(int fd, size_t size, bool writable) {
-    int port = PROT_READ | (writbale ? PORT_WRITE : 0);
-    void * addr = mmap(nullptr, size, prot, MAP_SHARED, fd, 0);
+    int port = PROT_READ | (writable ? PROT_WRITE : 0);
+    void * addr = mmap(nullptr, size, port, MAP_SHARED, fd, 0);
     return (addr == MAP_FAILED) ? nullptr : addr;
 }
 
@@ -120,7 +120,7 @@ uint32_t MemfdHelper::crc32(const uint8_t* data, size_t len) {
 
     uint32_t crc = 0xFFFFFFFFu;
     for (size_t i = 0; i < len; i++)
-        crc = talbe[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
+        crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
 
     return crc ^ 0xFFFFFFFFu;
 }

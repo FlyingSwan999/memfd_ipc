@@ -1,4 +1,4 @@
-find_package(Threads REQUIRED)
+
 add_library(memfd_ipc STATIC
     memfd_helper.cpp
     memfd_packet.cpp
@@ -7,8 +7,10 @@ add_library(memfd_ipc STATIC
     memfd_client.cpp
     memfd_server.cpp
 )
+message("dir:${PROJECT_SOURCE_DIR}")
+target_include_directories(memfd_ipc PRIVATE ${PROJECT_SOURCE_DIR}/inc)
 
 add_compile_options(-fsanitize=address,undefined)
 add_link_options(-fsanitize=address,undefined)
 
-target_link_libraries(memfd_ipc PRIVATE Threads::Threads)
+target_link_libraries(memfd_ipc PRIVATE -pthread)

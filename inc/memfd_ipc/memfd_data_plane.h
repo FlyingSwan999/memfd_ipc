@@ -19,6 +19,7 @@ public:
     bool attach_stream(const std::string& name, int fd, size_t size);
     SharedRingBuffer* get_stream(const std::string& name);
     size_t get_stream_size(const std::string& name) const;
+    int get_stream_fd(const std::string& name);
     void release_stream(const std::string& name);
     void release_all();
 

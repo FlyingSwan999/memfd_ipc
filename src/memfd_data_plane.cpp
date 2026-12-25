@@ -110,7 +110,7 @@ bool SharedRingBuffer::read(uint8_t* out_buf, uint32_t& out_size) {
     const uint8_t* src = slot_data(target);
     memcpy(out_buf, src, data_sz);
 
-    if (MemfdHelper::crc32(out_buf, data_sz) != sh-crc32) {
+    if (MemfdHelper::crc32(out_buf, data_sz) != sh->crc32) {
         hdr_->overrun_count.fetch_add(1, std::memory_order_relaxed);
         return false;
     }
@@ -184,7 +184,7 @@ void* MemfdDataPlane::get_oneshot_buffer(int fd) {
 
 void MemfdDataPlane::release_oneshot(int fd) {
     auto it = oneshot_regions_.find(fd);
-    if (it == oneshot_regions_.end()) reutrn;
+    if (it == oneshot_regions_.end()) return;
 
     MemfdHelper::unmap(it->second.addr, it->second.size);
     MemfdHelper::close(it->second.fd);
@@ -243,14 +243,14 @@ int MemfdDataPlane::get_stream_fd( const std::string& name) {
 
 size_t MemfdDataPlane::get_stream_size(const std::string& name) const {
     auto it = stream_regions_.find(name);
-    reutrn (it != stream_regions_.end()) ? it->second.size : 0;
+    return (it != stream_regions_.end()) ? it->second.size : 0;
 }
 
 void MemfdDataPlane::release_stream(const std::string& name) {
     auto it = stream_regions_.find(name);
     if (it == stream_regions_.end()) return;
 
-    MemfdHelper::unmap(it->second.addr, it->second,size);
+    MemfdHelper::unmap(it->second.addr, it->second.size);
     MemfdHelper::close(it->second.fd);
     stream_regions_.erase(it);
 }

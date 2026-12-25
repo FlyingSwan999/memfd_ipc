@@ -15,16 +15,16 @@
 namespace memfd_ipc {
 class MemfdServer {
 public:
-    using RequestHander = std::function<void(
+    using RequestHandler = std::function<void(
         const std::string& method,
         const uint8_t* data, size_t size,
         const std::string& request_id,
         int client_fd
     )>;
 
-    explict MemfdServer(const std::string& service_path);
+    explicit MemfdServer(const std::string& service_path);
     ~MemfdServer();
-    bool start(RequestHander handler);
+    bool start(RequestHandler handler);
     void stop();
     bool send_reply(const std::string& request_id, int client_fd,
                     const uint8_t* data, size_t size);

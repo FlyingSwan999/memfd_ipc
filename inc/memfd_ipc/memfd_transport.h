@@ -28,13 +28,13 @@ public:
 
     void set_packet_callback(PacketCallback cb) { pkt_cb_ = std::move(cb); }
     void set_disconnect_callback(DisconnectCallback cb) { disc_cb_ = std::move(cb); }
-    bool is_connected() const { return connect_.load(); }
+    bool is_connected() const { return connected_.load(); }
     std::vector<int> client_fds() const;
 
 private:
     void server_loop();
     void client_loop();
-    void handler_data(int fd);
+    void handle_data(int fd);
 
     int sock_fd_ = -1;
     std::string path_;
@@ -45,10 +45,10 @@ private:
     PacketCallback pkt_cb_;
     DisconnectCallback disc_cb_;
 
-    mutalbe std::mutex clients_mutex_;
+    mutable std::mutex clients_mutex_;
     std::unordered_map<int, bool> clients_;
 
-    int quit_pipe[2] = {-1, -1};
+    int quit_pipe_[2] = {-1, -1};
 };
 
 }

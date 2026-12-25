@@ -37,15 +37,15 @@ void MemfdServer::stop() {
     client_subs_.clear();
 }
 
-bool MemfdServer::send_reply(const std::string& request_id, int client_id,
+bool MemfdServer::send_reply(const std::string& request_id, int client_fd,
                              const uint8_t* data, size_t size) {
-    if (cient_fd < 0 || !data || size == 0) return false;
+    if (client_fd < 0 || !data || size == 0) return false;
 
     int reply_fd = data_plane_.allocate_oneshot(size);
     if (reply_fd < 0) return false;
 
     void *buf = data_plane_.get_oneshot_buffer(reply_fd);
-    memfd(buf, data, size);
+    memcpy(buf, data, size);
 
     MemfdPacket pkt;
     pkt.set_type(PacketType::REPLY);

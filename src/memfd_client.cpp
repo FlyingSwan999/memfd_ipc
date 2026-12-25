@@ -67,12 +67,12 @@ bool MemfdClient::request_sync(const std::string& method,
     int req_fd = data_plane_.allocate_oneshot(size);
     if (req_fd < 0) return false;
 
-    void *req_buf = data_plane_.get_oneshot_buffer(req_buf);
+    void *req_buf = data_plane_.get_oneshot_buffer(req_fd);
     memcpy(req_buf, data, size);
 
     MemfdPacket pkt;
-    pkt.set_type(PakcetType::REQUEST);
-    pkt.seq_seq_num(seq_.fetch_add(1));
+    pkt.set_type(PacketType::REQUEST);
+    pkt.set_seq_num(seq_.fetch_add(1));
     pkt.set_payload_size(static_cast<uint32_t>(size));
     pkt.set_service_name(service_path_);
     pkt.set_method_name(method);
@@ -81,12 +81,12 @@ bool MemfdClient::request_sync(const std::string& method,
 
     auto pending = std::make_shared<PendingRequest>();
     {
-        std::lock_gurad<std::mutex> lk(pending_mutex_);
-        pending[pkt.request_id()] = pending;
+        std::lock_guard<std::mutex> lk(pending_mutex_);
+        pending_[pkt.request_id()] = pending;
     }
 
     if (!transport_.send(pkt, req_fd)) {
-        std::lock_gurad<std::mutex> lk(pending_mutex_);
+        std::lock_guard<std::mutex> lk(pending_mutex_);
         pending_.erase(pkt.request_id());
         data_plane_.release_oneshot(req_fd);
         return false;
@@ -95,10 +95,10 @@ bool MemfdClient::request_sync(const std::string& method,
     data_plane_.release_oneshot(req_fd);
 
     auto future = pending->promise.get_future();
-    auto status = futrue.wait_for(std::chrono::milliseconds(timeout_ms));
+    auto status = future.wait_for(std::chrono::milliseconds(timeout_ms));
 
     {
-        std::lock_gurad<std::mutex> lk(pending_mutex_);
+        std::lock_guard<std::mutex> lk(pending_mutex_);
         pending_.erase(pkt.request_id());
     }
 
@@ -108,7 +108,7 @@ bool MemfdClient::request_sync(const std::string& method,
     if (!success) return false;
 
     size_t copy_sz = std::min(reply_data.size(), out_size);
-    memcpy(out_buf, reply_data.size(), copy_sz);
+    memcpy(out_buf, reply_data.data(), copy_sz);
     out_size = copy_sz;
     return true;
 }
@@ -139,15 +139,15 @@ void MemfdClient::request_async(const std::string& method, const uint8_t * data,
     pkt.finalize_crc();
 
     {
-        std::lock_gurad<std::mutex> lk(pending_mutex_);
+        std::lock_guard<std::mutex> lk(pending_mutex_);
         async_cbs_[pkt.request_id()] = std::move(cb);
     }
 
     if (!transport_.send(pkt, req_fd)) {
-        std::lock_gurad<std::mutex> lk(pending_mutex_);
+        std::lock_guard<std::mutex> lk(pending_mutex_);
         auto it = async_cbs_.find(pkt.request_id());
         if (it != async_cbs_.end()) {
-            if (it->second) it->second(false nullptr, 0);
+            if (it->second) it->second(false, nullptr, 0);
             async_cbs_.erase(it);
         }
     }
@@ -159,7 +159,7 @@ bool MemfdClient::subscribe(const std::string& signal, NotifyCallback cb) {
     if (!connect()) return false;
 
     {
-        std::lock_gurad<std::mutex> lk(sub_mutex_);
+        std::lock_guard<std::mutex> lk(sub_mutex_);
         subscriptions_[signal] = { std::move(cb), signal };
     }
 
@@ -172,15 +172,15 @@ bool MemfdClient::subscribe(const std::string& signal, NotifyCallback cb) {
     return transport_.send(pkt);
 }
 
-bool MemfdClient::unsubscirbe(const std::string& signal) {
+bool MemfdClient::unsubscribe(const std::string& signal) {
     {
-        std::lock_gurad<std::mutex> lk(sub_mutex_);
+        std::lock_guard<std::mutex> lk(sub_mutex_);
         subscriptions_.erase(signal);
     }
 
     data_plane_.release_stream(signal);
 
-    MemfdClient pkt;
+    MemfdPacket pkt;
     pkt.set_type(PacketType::UNSUBSCRIBE);
     pkt.set_seq_num(seq_.fetch_add(1));
     pkt.set_service_name(signal);
@@ -203,9 +203,9 @@ bool MemfdClient::poll_stream(const std::string& signal) {
 
     NotifyCallback cb;
     {
-        std::lock_gurad<std::mutex> lk(sub_mutex_);
+        std::lock_guard<std::mutex> lk(sub_mutex_);
         auto it = subscriptions_.find(signal);
-        if (it == subscriptions_.edn()) return false;
+        if (it == subscriptions_.end()) return false;
         cb = it->second.callback;
     }
 
@@ -221,7 +221,7 @@ void MemfdClient::on_packet(const MemfdPacket& pkt, int memfd) {
         case PacketType::NOTIFY:
             on_notify(pkt, memfd);
             break;
-        case PakcetType::ACK:
+        case PacketType::ACK:
             on_subscribe_ack(pkt, memfd);
             break;
         default:
@@ -248,7 +248,7 @@ void MemfdClient::on_reply(const MemfdPacket& pkt, int memfd) {
     }
 
     {
-        std::lock_gurad<std::mutex> lk(pending_mutex_);
+        std::lock_guard<std::mutex> lk(pending_mutex_);
         auto it = pending_.find(req_id);
         if (it != pending_.end()) {
             it->second->promise.set_value({true, std::move(reply_data)});
@@ -262,7 +262,7 @@ void MemfdClient::on_reply(const MemfdPacket& pkt, int memfd) {
                 cb_it->second(true, reply_data.data(), reply_data.size());
             }
 
-            async_cbs_.earse(cb_it);
+            async_cbs_.erase(cb_it);
             return;
         }
     }
@@ -277,7 +277,7 @@ void MemfdClient::on_notify(const MemfdPacket& pkt, int memfd) {
         if (addr) {
             NotifyCallback cb;
             {
-                std::lock_gurad<std::mutex> lk(sub_mutex_);
+                std::lock_guard<std::mutex> lk(sub_mutex_);
                 auto it = subscriptions_.find(signal);
                 if (it != subscriptions_.end()) cb = it->second.callback;
             }

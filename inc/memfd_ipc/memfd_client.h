@@ -18,7 +18,7 @@ class MemfdClient {
     using NotifyCallback = std::function<void(const uint8_t* data, size_t size)>;
     using ServiceCallback = std::function<void(bool available)>;
 
-    explict MemfdClient(const std::string& service_path);
+    explicit MemfdClient(const std::string& service_path);
     ~MemfdClient();
 
     bool connect();

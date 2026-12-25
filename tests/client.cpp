@@ -17,7 +17,7 @@ static constexpr size_t STREAM_REGION_SIZE = 512 * 1024;
 static constexpr int STREAM_COUNT = 200;
 
 void run_client() {
-    const std::stirng signal_name = "sensor_data";
+    const std::string signal_name = "sensor_data";
     const std::string sock_path = "/tmp/memfd_ipc_demo_oneshot";
     constexpr size_t REGION_SZ = 128 * 1024;
     constexpr uint32_t SLOT_CAP = 4096;
@@ -38,7 +38,7 @@ void run_client() {
 
     client.subscribe(signal_name, [&](const uint8_t* data, size_t size) {
         frames_received.fetch_add(1, std::memory_order_relaxed);
-        printf("    [Client] notify received: %zu, size: %zu \n", frames_received.load(), size);
+        printf("    [Client] notify received: %d, size: %zu \n", frames_received.load(), size);
     });
 
     std::thread t1([&]() {
@@ -48,7 +48,7 @@ void run_client() {
                 req_data[i] = static_cast<uint8_t>(i & 0x7F);
             }
 
-            std::vector<uint8_t> reply_buf[LARGE_DATA_SIZE];
+            std::vector<uint8_t> reply_buf(LARGE_DATA_SIZE);
             size_t reply_size = reply_buf.size();
 
             auto t0 = std::chrono::steady_clock::now();

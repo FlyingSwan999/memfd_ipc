@@ -1,5 +1,5 @@
 #include "memfd_ipc/memfd_ipc.h"
-
+#include <signal.h>
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>

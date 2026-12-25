@@ -46,7 +46,7 @@ bool MemfdTransport::listen(const std::string& path) {
     ::listen(sock_fd_, 128);
 
     int flags = fcntl(sock_fd_, F_GETFL);
-    fcntl(sock_fd_, F_SETFL, flags | O_NOBLOCK);
+    fcntl(sock_fd_, F_SETFL, flags | O_NONBLOCK);
 
     running_.store(true);
     connected_.store(true);
@@ -55,7 +55,7 @@ bool MemfdTransport::listen(const std::string& path) {
     return true;
 }
 
-void MemfdTransport::stop_listem() {
+void MemfdTransport::stop_listen() {
     running_.store(false);
     if (quit_pipe_[1] >= 0) {
         char c = 'Q';
@@ -66,7 +66,7 @@ void MemfdTransport::stop_listem() {
 
     {
         std::lock_guard<std::mutex> lk(clients_mutex_);
-        for (auto& [fd, _] : clients) ::close(fd);
+        for (auto& [fd, _] : clients_) ::close(fd);
         clients_.clear();
     }
 
@@ -179,10 +179,12 @@ void MemfdTransport::server_loop() {
     add_epoll(sock_fd_, EPOLLIN);
     add_epoll(quit_pipe_[0], EPOLLIN);
 
+    struct epoll_event events[MAX_EVENTS];
+
     while (running_.load()) {
         int n = epoll_wait(epfd, events, MAX_EVENTS, 200);
         if (n < 0) {
-            if (errno == eintr) continue;
+            if (errno == EINTR) continue;
             break;
         }
 
@@ -197,7 +199,7 @@ void MemfdTransport::server_loop() {
                 int cfd = accept(sock_fd_, reinterpret_cast<sockaddr*>(&caddr), &clen);
                 if (cfd >= 0) {
                     int flags = fcntl(cfd, F_GETFL);
-                    fcntl(cfd, F_SETFL, flags | O_NOBLOCK);
+                    fcntl(cfd, F_SETFL, flags | O_NONBLOCK);
                     add_epoll(cfd, EPOLLIN | EPOLLET);
                     std::lock_guard<std::mutex> lk(clients_mutex_);
                     clients_[cfd] = true;
@@ -212,7 +214,7 @@ done:
     ::close(quit_pipe_[0]);
     ::close(quit_pipe_[1]);
     quit_pipe_[0] = quit_pipe_[1] = -1;
-    ::close(cfd);
+    ::close(epfd);
 }
 
 void MemfdTransport::client_loop() {
